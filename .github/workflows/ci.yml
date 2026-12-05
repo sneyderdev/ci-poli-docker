@@ -12,13 +12,31 @@ jobs:
         run: cp .env.example .env
 
       - name: Construir imágenes
-        run: docker compose build
+        run: |
+          docker compose --profile test build
+          docker build --target test -t ci-poli-api:test ./api
+
+      - name: Pruebas unitarias
+        run: sh scripts/unit-tests.sh
 
       - name: Levantar servicios
         run: docker compose up -d --wait
 
-      - name: Prueba de comunicación api -> db
+      - name: Prueba de integración api <-> db por nombre de servicio
+        run: |
+          docker compose exec -T api getent hosts db
+          docker compose --profile test run --rm smoke
+
+      - name: Prueba de ida y vuelta desde el host
         run: sh scripts/smoke-test.sh
+
+      - name: Guardar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-junit
+          path: reports/
+          if-no-files-found: ignore
 
       - name: Logs de los contenedores
         if: failure()
@@ -26,4 +44,4 @@ jobs:
 
       - name: Apagar servicios
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile test down -v
