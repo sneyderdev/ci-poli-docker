@@ -3,7 +3,7 @@ name: ci-poli
 services:
   api:
     build: ./api
-    image: ci-poli-api:1.0.0
+    image: ci-poli-api:1.2.0
     init: true
     environment:
       DB_HOST: db
@@ -22,7 +22,7 @@ services:
 
   db:
     build: ./db
-    image: ci-poli-db:1.0.0
+    image: ci-poli-db:1.2.0
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -41,7 +41,7 @@ services:
   # Prueba de integración: se ejecuta dentro de app-net y llega a la api por su nombre de servicio
   smoke:
     build: ./scripts
-    image: ci-poli-smoke:1.0.0
+    image: ci-poli-smoke:1.2.0
     profiles: ["test"]
     environment:
       API_URL: http://api:3000
