@@ -3,8 +3,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 
 # Etapa de pruebas: docker build --target test -t ci-poli-api:test ./api
+# Muestra el resultado en consola y deja el reporte JUnit en /app/reports/junit.xml
 FROM base AS test
-RUN npm ci
+RUN npm ci && mkdir reports
 COPY src ./src
 COPY test ./test
 CMD ["npm", "test"]
