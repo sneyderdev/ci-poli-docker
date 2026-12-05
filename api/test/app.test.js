@@ -52,6 +52,36 @@ test('GET /notes devuelve las notas guardadas', async (t) => {
   assert.deepEqual(await res.json(), notes);
 });
 
+test('GET /notes/:id devuelve la nota pedida', async (t) => {
+  const note = { id: 3, text: 'tercera', created_at: '2026-12-05T00:00:00.000Z' };
+  const db = fakeDb(() => ({ rows: [note] }));
+  const url = await startServer(t, db);
+
+  const res = await fetch(`${url}/notes/3`);
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), note);
+  assert.deepEqual(db.calls[0].params, [3]);
+});
+
+test('GET /notes/:id responde 404 si la nota no existe', async (t) => {
+  const url = await startServer(t, fakeDb(() => ({ rows: [] })));
+
+  const res = await fetch(`${url}/notes/99`);
+
+  assert.equal(res.status, 404);
+});
+
+test('GET /notes/:id con un id inválido responde 400 y no toca la base de datos', async (t) => {
+  const db = fakeDb(() => ({ rows: [] }));
+  const url = await startServer(t, db);
+
+  const res = await fetch(`${url}/notes/abc`);
+
+  assert.equal(res.status, 400);
+  assert.equal(db.calls.length, 0);
+});
+
 test('POST /notes guarda la nota y responde 201', async (t) => {
   const db = fakeDb((sql, [text]) => ({ rows: [{ id: 7, text, created_at: '2026-11-21T00:00:00.000Z' }] }));
   const url = await startServer(t, db);
