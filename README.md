@@ -1,6 +1,7 @@
 # ci-poli-docker
 
-[![CI](https://github.com/sneyderdev/ci-poli-docker/actions/workflows/ci.yml/badge.svg)](https://github.com/sneyderdev/ci-poli-docker/actions/workflows/ci.yml)
+[![GitHub Actions](https://github.com/sneyderdev/ci-poli-docker/actions/workflows/ci.yml/badge.svg)](https://github.com/sneyderdev/ci-poli-docker/actions/workflows/ci.yml)
+[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/LKZmFiFZt4tGcNQcccqTg9/6JQo9twHUyiCrKjmri9Wfg/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/circleci/LKZmFiFZt4tGcNQcccqTg9/6JQo9twHUyiCrKjmri9Wfg/tree/main)
 
 Proyecto de integración continua: dos contenedores Docker que se comunican por nombre de servicio dentro de una red propia.
 
@@ -22,10 +23,11 @@ La `api` se conecta a la base de datos usando el nombre del servicio (`DB_HOST=d
 api/                 Servicio 1: API Node.js (Dockerfile, código y pruebas unitarias)
 db/                  Servicio 2: imagen de PostgreSQL con el script de inicialización
 docker-compose.yml   Orquestación de los dos servicios y del servicio de prueba smoke
-scripts/             Prueba de comunicación de ida y vuelta (y su imagen)
+scripts/             Pruebas: unitarias con reporte JUnit y de ida y vuelta (y su imagen)
 jenkins/             Imagen y compose de Jenkins
 Jenkinsfile          Pipeline de Jenkins
 .github/workflows/   Pipeline de GitHub Actions
+.circleci/           Pipeline de CircleCI (incluye la publicación en Docker Hub)
 .env.example         Plantilla de variables de entorno
 ```
 
@@ -75,7 +77,7 @@ docker compose --profile test run --rm smoke
 
 ```bash
 docker build --target test -t ci-poli-api:test ./api
-docker run --rm ci-poli-api:test
+sh scripts/unit-tests.sh     # deja el reporte JUnit en reports/junit.xml
 ```
 
 ## Comandos útiles
@@ -113,10 +115,27 @@ Luego se abre http://localhost:8080. El [Jenkinsfile](Jenkinsfile) define las et
 | Checkout | Descarga el código de GitHub |
 | Build | Construye las imágenes `ci-poli-api`, `ci-poli-db` y `ci-poli-smoke`, y la imagen de pruebas de la api |
 | Test | Ejecuta las pruebas unitarias, levanta el compose y verifica que la api llega a `db` por nombre de servicio |
-| post | Muestra los logs si algo falla y siempre apaga los contenedores y borra el volumen |
+| post | Publica el reporte JUnit, muestra los logs si algo falla y siempre apaga los contenedores y borra el volumen |
 
 El pipeline revisa GitHub cada dos minutos (Poll SCM) y se ejecuta con cada push. La clave de la base de datos se guarda en Jenkins como credencial `ci-poli-db-password` (tipo *Secret text*) y nunca está escrita en el repositorio.
 
-## GitHub Actions
+## Integración continua en la nube
 
-[ci.yml](.github/workflows/ci.yml) se ejecuta en cada push y pull request: construye las imágenes, levanta los servicios y ejecuta la prueba de ida y vuelta.
+Los tres pipelines ejecutan las mismas pruebas: unitarias, integración dentro de `app-net` e ida y vuelta.
+
+| Servicio | Archivo | Disparo | Además |
+|---|---|---|---|
+| Jenkins | [Jenkinsfile](Jenkinsfile) | Poll SCM cada 2 minutos sobre `main` | Tendencia de pruebas JUnit |
+| GitHub Actions | [ci.yml](.github/workflows/ci.yml) | Cada push y pull request | Reporte JUnit como artefacto |
+| CircleCI | [config.yml](.circleci/config.yml) | Cada push a cualquier rama | Publica en Docker Hub lo que llega a `main` |
+
+### Imágenes publicadas
+
+CircleCI publica las imágenes probadas en Docker Hub con tres etiquetas: la versión, el commit (`sha-xxxxxxx`) y `latest`.
+
+```bash
+docker pull sneyderbdev/ci-poli-api:latest
+docker pull sneyderbdev/ci-poli-db:latest
+```
+
+Las credenciales (`DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`) viven en el contexto `dockerhub` de CircleCI y solo las recibe el job `publish`.
