@@ -1,0 +1,88 @@
+version: 2.1
+
+# Máquina virtual Ubuntu con Docker y Docker Compose: el mismo entorno que Jenkins y GitHub Actions
+executors:
+  ubuntu:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
+
+jobs:
+  build-test:
+    executor: ubuntu
+    steps:
+      - checkout
+      - run:
+          name: Crear .env de CI
+          command: cp .env.example .env
+      - run:
+          name: Construir imágenes
+          command: |
+            docker compose --profile test build
+            docker build --target test -t ci-poli-api:test ./api
+      - run:
+          name: Pruebas unitarias
+          command: sh scripts/unit-tests.sh
+      - run:
+          name: Levantar servicios
+          command: docker compose up -d --wait
+      - run:
+          name: Prueba de integración api <-> db por nombre de servicio
+          command: |
+            docker compose exec -T api getent hosts db
+            docker compose --profile test run --rm smoke
+      - run:
+          name: Logs de los contenedores
+          command: docker compose logs
+          when: on_fail
+      - store_test_results:
+          path: reports
+      - store_artifacts:
+          path: reports
+      - run:
+          name: Guardar las imágenes probadas para publicarlas
+          command: |
+            mkdir -p imagenes
+            docker save $(docker compose config --images) | gzip > imagenes/ci-poli.tar.gz
+      - persist_to_workspace:
+          root: .
+          paths:
+            - imagenes
+
+  publish:
+    executor: ubuntu
+    steps:
+      - checkout
+      - attach_workspace:
+          at: .
+      - run:
+          name: Cargar las imágenes probadas
+          command: gunzip -c imagenes/ci-poli.tar.gz | docker load
+      - run:
+          name: Iniciar sesión en Docker Hub
+          command: echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+      - run:
+          name: Publicar en Docker Hub con la versión, el commit y latest
+          command: |
+            cp .env.example .env
+            for image in $(docker compose config --images); do
+              name="${image%%:*}"
+              version="${image##*:}"
+              for tag in "$version" "sha-${CIRCLE_SHA1:0:7}" latest; do
+                docker tag "$image" "$DOCKERHUB_USERNAME/$name:$tag"
+                docker push "$DOCKERHUB_USERNAME/$name:$tag"
+              done
+            done
+
+workflows:
+  ci:
+    jobs:
+      - build-test
+      # Solo se publica lo que llega a main y pasó las pruebas; las credenciales viven en el contexto dockerhub
+      - publish:
+          requires:
+            - build-test
+          context: dockerhub
+          filters:
+            branches:
+              only: main
