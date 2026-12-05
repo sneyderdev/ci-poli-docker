@@ -43,7 +43,7 @@ pipeline {
         stage('Test') {
             steps {
                 echo 'Pruebas unitarias de la api'
-                sh 'docker run --rm ci-poli-api:test'
+                sh 'sh scripts/unit-tests.sh'
 
                 echo 'Prueba de integración: api <-> db por nombre de servicio'
                 sh 'docker compose up -d --wait'
@@ -54,6 +54,10 @@ pipeline {
     }
 
     post {
+        always {
+            // Publica el reporte JUnit: resultados por prueba y tendencia entre builds
+            junit allowEmptyResults: true, testResults: 'reports/*.xml'
+        }
         success {
             echo 'Build exitoso: imágenes construidas y pruebas aprobadas'
         }
@@ -66,7 +70,7 @@ pipeline {
         }
         cleanup {
             sh 'docker compose --profile test down -v --remove-orphans || true'
-            sh 'rm -f .env'
+            sh 'rm -rf .env reports'
         }
     }
 }
