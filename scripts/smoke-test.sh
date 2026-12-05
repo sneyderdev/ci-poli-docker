@@ -9,7 +9,12 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-curl -sf -X POST "$URL/notes" -H 'Content-Type: application/json' -d "{\"text\":\"$TEXT\"}"
-echo
+CREATED=$(curl -sf -X POST "$URL/notes" -H 'Content-Type: application/json' -d "{\"text\":\"$TEXT\"}")
+echo "$CREATED"
+ID=$(echo "$CREATED" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+
 curl -sf "$URL/notes" | grep -q "$TEXT"
-echo "OK: la nota \"$TEXT\" se guardó en db y se leyó desde la api"
+echo "OK: la nota \"$TEXT\" aparece en el listado"
+
+curl -sf "$URL/notes/$ID" | grep -q "$TEXT"
+echo "OK: la nota $ID se leyó por id desde db"

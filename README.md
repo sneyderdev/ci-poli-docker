@@ -97,6 +97,7 @@ docker compose down -v                     # detener y borrar el volumen
 |---|---|---|
 | GET | `/health` | Verifica la conexión con `db` |
 | GET | `/notes` | Lista las notas |
+| GET | `/notes/:id` | Devuelve una nota; 404 si no existe, 400 si el id no es válido |
 | POST | `/notes` | Crea una nota: `{ "text": "..." }` |
 
 ## Integración continua con Jenkins

@@ -18,6 +18,18 @@ export function createApp(db) {
     res.json(rows);
   });
 
+  app.get('/notes/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ error: 'El id debe ser un número entero positivo' });
+    }
+    const { rows } = await db.query('SELECT id, text, created_at FROM notes WHERE id = $1', [id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Nota no encontrada' });
+    }
+    res.json(rows[0]);
+  });
+
   app.post('/notes', async (req, res) => {
     const { text } = req.body ?? {};
     if (typeof text !== 'string' || !text.trim()) {
